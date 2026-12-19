@@ -302,6 +302,7 @@ const ThreadRevertCompleteCommand = Schema.Struct({
   commandId: CommandId,
   threadId: ThreadId,
   turnCount: NonNegativeInt,
+  retainedPromptIds: Schema.optional(Schema.Array(MessageId)),
   createdAt: IsoDateTime,
 });
 

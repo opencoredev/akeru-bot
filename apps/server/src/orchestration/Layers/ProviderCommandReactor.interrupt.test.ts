@@ -9,7 +9,7 @@ describe("ProviderCommandReactor", () => {
   const testScope = createProviderCommandHarness();
   const { createHarness } = testScope;
   afterEach(testScope.dispose);
-  it("reacts to thread.turn.interrupt-requested by calling provider interrupt", async () => {
+  it("ignores a delayed Stop for a previous turn and forwards a matching Stop", async () => {
     const harness = await createHarness();
     const now = "2026-01-01T00:00:00.000Z";
 
@@ -34,6 +34,18 @@ describe("ProviderCommandReactor", () => {
     await harness.run(
       harness.engine.dispatch({
         type: "thread.turn.interrupt",
+        commandId: CommandId.make("cmd-previous-turn-interrupt"),
+        threadId: ThreadId.make("thread-1"),
+        turnId: asTurnId("turn-0"),
+        createdAt: now,
+      }),
+    );
+    await harness.drain();
+    expect(harness.interruptTurn).not.toHaveBeenCalled();
+
+    await harness.run(
+      harness.engine.dispatch({
+        type: "thread.turn.interrupt",
         commandId: CommandId.make("cmd-turn-interrupt"),
         threadId: ThreadId.make("thread-1"),
         turnId: asTurnId("turn-1"),
@@ -44,6 +56,7 @@ describe("ProviderCommandReactor", () => {
     await harness.waitFor(() => harness.interruptTurn.mock.calls.length === 1);
     expect(harness.interruptTurn.mock.calls[0]?.[0]).toEqual({
       threadId: "thread-1",
+      expectedActiveTurnId: "turn-1",
     });
   });
 

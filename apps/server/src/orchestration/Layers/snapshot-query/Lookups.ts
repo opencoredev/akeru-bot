@@ -1,5 +1,4 @@
 import {
-  type OrchestrationCheckpointSummary,
   type OrchestrationProjectShell,
   type OrchestrationProject,
   type OrchestrationThreadShell,
@@ -268,7 +267,8 @@ export function createLookups({
         workspaceRoot: threadRow.value.workspaceRoot,
         worktreePath: threadRow.value.worktreePath,
         checkpoints: checkpointRows.map(
-          (row): OrchestrationCheckpointSummary => ({
+          (row): ProjectionThreadCheckpointContext["checkpoints"][number] => ({
+            ...(row.pendingMessageId !== null ? { pendingMessageId: row.pendingMessageId } : {}),
             turnId: row.turnId,
             checkpointTurnCount: row.checkpointTurnCount,
             checkpointRef: row.checkpointRef,

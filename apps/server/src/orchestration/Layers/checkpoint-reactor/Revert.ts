@@ -150,6 +150,14 @@ export function createRevert({
       });
     }
 
+    // The client may have only the newest page of messages. Carry the
+    // original prompt identities from the same turns the projection keeps.
+    const retainedPromptIds = thread.checkpoints.flatMap((checkpoint) =>
+      checkpoint.checkpointTurnCount <= event.payload.turnCount && checkpoint.pendingMessageId
+        ? [checkpoint.pendingMessageId]
+        : [],
+    );
+
     const staleCheckpointRefs: Array<CheckpointRef> = [];
 
     for (const checkpoint of thread.checkpoints) {
@@ -169,6 +177,7 @@ export function createRevert({
       .dispatch({
         type: "thread.revert.complete",
         commandId: yield* serverCommandId("checkpoint-revert-complete"),
+        retainedPromptIds,
         threadId: event.payload.threadId,
         turnCount: event.payload.turnCount,
         createdAt: now,

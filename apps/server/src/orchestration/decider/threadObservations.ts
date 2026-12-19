@@ -181,6 +181,7 @@ export const decideThreadObservations = Effect.fn("decideThreadObservations")(fu
         payload: {
           threadId: command.threadId,
           turnCount: command.turnCount,
+          retainedPromptIds: command.retainedPromptIds,
         },
       };
     }

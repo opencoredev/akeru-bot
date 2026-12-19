@@ -58,7 +58,9 @@ export interface ProjectionThreadCheckpointContext {
   readonly projectId: ProjectId;
   readonly workspaceRoot: string;
   readonly worktreePath: string | null;
-  readonly checkpoints: ReadonlyArray<OrchestrationCheckpointSummary>;
+  readonly checkpoints: ReadonlyArray<
+    OrchestrationCheckpointSummary & { readonly pendingMessageId?: MessageId }
+  >;
 }
 
 export interface ProjectionFullThreadDiffContext {

@@ -338,6 +338,12 @@ export function createTurns({
       });
     }
 
+    const expectedActiveTurnId = event.payload.turnId;
+
+    if (expectedActiveTurnId !== undefined && session.activeTurnId !== expectedActiveTurnId) {
+      return;
+    }
+
     const recoverInterruptFailure = (cause: Cause.Cause<unknown>) => {
       if (Cause.hasInterruptsOnly(cause)) {
         return Effect.interrupt;
@@ -412,9 +418,13 @@ export function createTurns({
       });
     };
 
-    // Orchestration turn ids are not provider turn ids, so interrupt by session.
+    // Keep provider interrupts session-scoped. Mastra can recheck its active
+    // turn if it advanced since the shell was read.
     yield* agentController
-      .interruptTurn({ threadId: event.payload.threadId })
+      .interruptTurn({
+        threadId: event.payload.threadId,
+        ...(expectedActiveTurnId !== undefined ? { expectedActiveTurnId } : {}),
+      })
       .pipe(Effect.catchCause(recoverInterruptFailure));
   });
 

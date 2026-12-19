@@ -128,16 +128,24 @@ export function rebindCheckpointAssistantMessage(
 export function retainMessagesAfterRevert(
   messages: ReadonlyArray<OrchestrationMessage>,
   retainedTurnIds: ReadonlySet<string>,
+  retainedPromptIds: ReadonlySet<MessageId>,
+  lastCompletedAt: string | undefined,
 ): OrchestrationMessage[] {
-  // Keep messages that belong to a retained turn, plus system messages and
-  // messages without a turn binding (pre-turn-0 user messages).
   return Arr.filter(messages, (message) => {
     if (message.role === "system") {
       return true;
     }
 
     if (message.turnId === null) {
-      return true;
+      // Old events and imported turns can lack a pending message ID.
+      // Use the retained checkpoint boundary only for those histories.
+      return (
+        message.role !== "user" ||
+        retainedPromptIds.has(message.id) ||
+        (retainedPromptIds.size < retainedTurnIds.size &&
+          lastCompletedAt !== undefined &&
+          message.createdAt <= lastCompletedAt)
+      );
     }
 
     return retainedTurnIds.has(message.turnId);
@@ -172,7 +180,7 @@ export function applyTurnInterruptRequestedEvent(
 
   const latestTurn = thread.latestTurn;
 
-  if (latestTurn === null || latestTurn.turnId !== event.payload.turnId) {
+  if (latestTurn?.state !== "running" || latestTurn.turnId !== event.payload.turnId) {
     return { kind: "unchanged" };
   }
 
@@ -312,6 +320,7 @@ export function applyTurnDiffCompletedEvent(
           startedAt: thread.latestTurn?.startedAt ?? event.payload.completedAt,
           completedAt: event.payload.completedAt,
           assistantMessageId: event.payload.assistantMessageId,
+          ...copyLatestTurnIdentities(thread.latestTurn, event.payload.turnId),
         }
       : thread.latestTurn;
 
@@ -336,7 +345,13 @@ export function applyRevertedEvent(
   );
 
   const retainedTurnIds = new Set(Arr.map(checkpoints, (entry) => entry.turnId));
-  const messages = retainMessagesAfterRevert(thread.messages, retainedTurnIds);
+
+  const messages = retainMessagesAfterRevert(
+    thread.messages,
+    retainedTurnIds,
+    new Set(event.payload.retainedPromptIds),
+    checkpoints.at(-1)?.completedAt,
+  );
 
   const proposedPlans = pipe(
     thread.proposedPlans,

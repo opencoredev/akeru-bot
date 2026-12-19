@@ -467,12 +467,16 @@ export function createThreadRows({ sql }: Pick<ProjectionSnapshotDependencies, "
 
   const listCheckpointRowsByThread = SqlSchema.findAll({
     Request: ThreadIdLookupInput,
-    Result: ProjectionCheckpointDbRowSchema,
+    Result: Schema.Struct({
+      ...ProjectionCheckpointDbRowSchema.fields,
+      pendingMessageId: Schema.NullOr(MessageId),
+    }),
     execute: ({ threadId }) =>
       sql`
         SELECT
           thread_id AS "threadId",
           turn_id AS "turnId",
+          pending_message_id AS "pendingMessageId",
           checkpoint_turn_count AS "checkpointTurnCount",
           checkpoint_ref AS "checkpointRef",
           checkpoint_status AS "status",
