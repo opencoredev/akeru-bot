@@ -14,6 +14,7 @@ describe("isThreadDetailEvent", () => {
   it("streams targeted turn interruptions to open chats", () => {
     const threadId = ThreadId.make("thread-1");
     const now = "2026-09-29T12:00:00.000Z";
+
     expect(
       isThreadDetailEvent({
         sequence: 1,

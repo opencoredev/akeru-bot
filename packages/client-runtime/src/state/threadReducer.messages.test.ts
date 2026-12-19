@@ -40,10 +40,12 @@ describe("applyThreadDetailEvent", () => {
 
     it("keeps the responding bot on the first delta and through an unattributed final", () => {
       const scout = BotId.make("bot-scout");
+
       const first = applyThreadDetailEvent(baseThread, {
         ...streamingEvent,
         payload: { ...streamingEvent.payload, respondingBotId: scout },
       });
+
       assert(first.kind === "updated");
       expect(first.thread.messages[0]?.respondingBotId).toBe(scout);
 
@@ -52,6 +54,7 @@ describe("applyThreadDetailEvent", () => {
         sequence: 8,
         payload: { ...streamingEvent.payload, streaming: false, text: "", respondingBotId: null },
       });
+
       assert(final.kind === "updated");
       expect(final.thread.messages[0]?.respondingBotId).toBe(scout);
     });
@@ -60,17 +63,20 @@ describe("applyThreadDetailEvent", () => {
       const first = applyThreadDetailEvent(baseThread, streamingEvent);
       assert(first.kind === "updated");
       const scout = BotId.make("bot-scout");
+
       const next = applyThreadDetailEvent(first.thread, {
         ...streamingEvent,
         sequence: 8,
         payload: { ...streamingEvent.payload, respondingBotId: scout },
       });
+
       assert(next.kind === "updated");
       expect(next.thread.messages[0]?.respondingBotId).toBe(scout);
     });
 
     it("keeps a failed turn settled while its fallback reply arrives", () => {
       const completedAt = "2026-04-01T05:59:00.000Z";
+
       const failed: OrchestrationThread = {
         ...baseThread,
         latestTurn: {
@@ -82,14 +88,17 @@ describe("applyThreadDetailEvent", () => {
           assistantMessageId: null,
         },
       };
+
       const delta = applyThreadDetailEvent(failed, streamingEvent);
       assert(delta.kind === "updated");
       expect(delta.thread.latestTurn?.state).toBe("error");
+
       const final = applyThreadDetailEvent(delta.thread, {
         ...streamingEvent,
         sequence: 8,
         payload: { ...streamingEvent.payload, streaming: false, text: "" },
       });
+
       assert(final.kind === "updated");
       expect(final.thread.latestTurn).toMatchObject({
         state: "error",

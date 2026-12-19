@@ -160,7 +160,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
           (
             'thread-context',
             'turn-1',
-            NULL,
+            'prompt-1',
             NULL,
             NULL,
             NULL,
@@ -207,6 +207,7 @@ projectionSnapshotLayer("ProjectionSnapshotQuery", (it) => {
             {
               turnId: asTurnId("turn-1"),
               checkpointTurnCount: 1,
+              pendingMessageId: asMessageId("prompt-1"),
               checkpointRef: asCheckpointRef("checkpoint-a"),
               status: "ready",
               files: [],

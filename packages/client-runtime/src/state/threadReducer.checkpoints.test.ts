@@ -107,6 +107,45 @@ describe("applyThreadDetailEvent", () => {
     });
   });
 
+  describe("thread.turn-interrupt-requested", () => {
+    it.each(["completed", "error", "interrupted", "running"] as const)(
+      "only interrupts a running turn when Stop arrives while %s",
+      (state) => {
+        const turnId = TurnId.make("turn-1");
+        const now = baseThread.createdAt;
+
+        const result = applyThreadDetailEvent(
+          {
+            ...baseThread,
+            latestTurn: {
+              turnId,
+              state,
+              requestedAt: now,
+              startedAt: now,
+              completedAt: state === "running" ? null : now,
+              assistantMessageId: null,
+            },
+          },
+          {
+            ...baseEventFields,
+            sequence: 14,
+            occurredAt: now,
+            aggregateKind: "thread",
+            aggregateId: baseThread.id,
+            type: "thread.turn-interrupt-requested",
+            payload: { threadId: baseThread.id, turnId, createdAt: now },
+          },
+        );
+
+        expect(result.kind).toBe(state === "running" ? "updated" : "unchanged");
+
+        if (result.kind === "updated") {
+          expect(result.thread.latestTurn?.state).toBe("interrupted");
+        }
+      },
+    );
+  });
+
   describe("thread.reverted", () => {
     it("filters entities to retained turns", () => {
       const threadWithData: OrchestrationThread = {
@@ -192,6 +231,72 @@ describe("applyThreadDetailEvent", () => {
         expect(result.thread.checkpoints[0]?.turnId).toBe("turn-1");
         expect(result.thread.messages.map((message) => message.id)).toEqual(["msg-1", "msg-2"]);
         expect(result.thread.latestTurn?.turnId).toBe("turn-1");
+      }
+    });
+
+    it.each([true, false])("keeps original prompts by ID (paginated: %s)", (paginated) => {
+      const now = baseThread.createdAt;
+      const turnId = TurnId.make("kept");
+
+      const prompt = {
+        id: MessageId.make("prompt"),
+        role: "user",
+        text: "Question",
+        turnId: null,
+        streaming: false,
+        createdAt: now,
+        updatedAt: now,
+      } satisfies OrchestrationThread["messages"][number];
+
+      const checkpoint = {
+        turnId,
+        checkpointTurnCount: 2,
+        checkpointRef: CheckpointRef.make("ref"),
+        status: "ready",
+        files: [],
+        assistantMessageId: null,
+        completedAt: now,
+      } satisfies OrchestrationThread["checkpoints"][number];
+
+      const result = applyThreadDetailEvent(
+        {
+          ...baseThread,
+          checkpoints: [
+            ...(paginated
+              ? [{ ...checkpoint, turnId: TurnId.make("older"), checkpointTurnCount: 1 }]
+              : []),
+            checkpoint,
+            { ...checkpoint, turnId: TurnId.make("removed"), checkpointTurnCount: 3 },
+          ],
+          messages: [
+            prompt,
+            ...(paginated ? [] : [{ ...prompt, id: MessageId.make("answer"), turnId }]),
+            { ...prompt, id: MessageId.make("removed-prompt") },
+          ],
+        },
+        {
+          ...baseEventFields,
+          sequence: 14,
+          occurredAt: now,
+          aggregateKind: "thread",
+          aggregateId: baseThread.id,
+          type: "thread.reverted",
+          payload: {
+            threadId: baseThread.id,
+            turnCount: 2,
+            retainedPromptIds: paginated
+              ? [MessageId.make("older-prompt"), prompt.id]
+              : [prompt.id],
+          },
+        },
+      );
+
+      expect(result.kind).toBe("updated");
+
+      if (result.kind === "updated") {
+        expect(result.thread.messages.map((message) => message.id)).toEqual(
+          paginated ? ["prompt"] : ["prompt", "answer"],
+        );
       }
     });
   });

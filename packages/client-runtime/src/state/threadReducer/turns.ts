@@ -128,29 +128,24 @@ export function rebindCheckpointAssistantMessage(
 export function retainMessagesAfterRevert(
   messages: ReadonlyArray<OrchestrationMessage>,
   retainedTurnIds: ReadonlySet<string>,
+  retainedPromptIds: ReadonlySet<MessageId>,
+  lastCompletedAt: string | undefined,
 ): OrchestrationMessage[] {
-  // Prompts arrive before their turn ID exists. Match the server's oldest-first
-  // fallback, counting only loaded checkpoints when history is paginated.
-  const boundPrompts = messages.filter(
-    (message) =>
-      message.role === "user" && message.turnId !== null && retainedTurnIds.has(message.turnId),
-  );
-  const unboundPrompts = messages
-    .filter((message) => message.role === "user" && message.turnId === null)
-    .toSorted(
-      (left, right) =>
-        left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
-    )
-    .slice(0, Math.max(0, retainedTurnIds.size - boundPrompts.length));
-  const retainedPromptIds = new Set(unboundPrompts.map((message) => message.id));
-
   return Arr.filter(messages, (message) => {
     if (message.role === "system") {
       return true;
     }
 
     if (message.turnId === null) {
-      return message.role !== "user" || retainedPromptIds.has(message.id);
+      // Old events and imported turns can lack a pending message ID.
+      // Use the retained checkpoint boundary only for those histories.
+      return (
+        message.role !== "user" ||
+        retainedPromptIds.has(message.id) ||
+        (retainedPromptIds.size < retainedTurnIds.size &&
+          lastCompletedAt !== undefined &&
+          message.createdAt <= lastCompletedAt)
+      );
     }
 
     return retainedTurnIds.has(message.turnId);
@@ -185,7 +180,7 @@ export function applyTurnInterruptRequestedEvent(
 
   const latestTurn = thread.latestTurn;
 
-  if (latestTurn === null || latestTurn.turnId !== event.payload.turnId) {
+  if (latestTurn?.state !== "running" || latestTurn.turnId !== event.payload.turnId) {
     return { kind: "unchanged" };
   }
 
@@ -350,7 +345,13 @@ export function applyRevertedEvent(
   );
 
   const retainedTurnIds = new Set(Arr.map(checkpoints, (entry) => entry.turnId));
-  const messages = retainMessagesAfterRevert(thread.messages, retainedTurnIds);
+
+  const messages = retainMessagesAfterRevert(
+    thread.messages,
+    retainedTurnIds,
+    new Set(event.payload.retainedPromptIds),
+    checkpoints.at(-1)?.completedAt,
+  );
 
   const proposedPlans = pipe(
     thread.proposedPlans,
