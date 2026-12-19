@@ -176,6 +176,7 @@ export function createThreadHistoryRows({ sql }: Pick<ProjectionSnapshotDependen
             'thread.message-reaction-set',
             'thread.proposed-plan-upserted',
             'thread.activity-appended',
+            'thread.turn-interrupt-requested',
             'thread.turn-diff-completed',
             'thread.reverted',
             'thread.session-set',

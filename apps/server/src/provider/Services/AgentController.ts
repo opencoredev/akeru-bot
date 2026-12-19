@@ -22,6 +22,7 @@ import type {
   OrchestrationReadModel,
   OrchestrationThread,
   ThreadId,
+  TurnId,
 } from "@akeru/contracts";
 import * as Context from "effect/Context";
 import type * as Effect from "effect/Effect";
@@ -127,7 +128,7 @@ export interface AgentControllerShape {
   ) => Effect.Effect<ProviderTurnStartResult, AgentControllerError>;
 
   readonly interruptTurn: (
-    input: ProviderInterruptTurnInput,
+    input: ProviderInterruptTurnInput & { readonly expectedActiveTurnId?: TurnId },
   ) => Effect.Effect<void, AgentControllerError>;
 
   readonly respondToRequest: (

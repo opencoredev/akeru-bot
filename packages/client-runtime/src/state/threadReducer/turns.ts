@@ -129,15 +129,28 @@ export function retainMessagesAfterRevert(
   messages: ReadonlyArray<OrchestrationMessage>,
   retainedTurnIds: ReadonlySet<string>,
 ): OrchestrationMessage[] {
-  // Keep messages that belong to a retained turn, plus system messages and
-  // messages without a turn binding (pre-turn-0 user messages).
+  // Prompts arrive before their turn ID exists. Match the server's oldest-first
+  // fallback, counting only loaded checkpoints when history is paginated.
+  const boundPrompts = messages.filter(
+    (message) =>
+      message.role === "user" && message.turnId !== null && retainedTurnIds.has(message.turnId),
+  );
+  const unboundPrompts = messages
+    .filter((message) => message.role === "user" && message.turnId === null)
+    .toSorted(
+      (left, right) =>
+        left.createdAt.localeCompare(right.createdAt) || left.id.localeCompare(right.id),
+    )
+    .slice(0, Math.max(0, retainedTurnIds.size - boundPrompts.length));
+  const retainedPromptIds = new Set(unboundPrompts.map((message) => message.id));
+
   return Arr.filter(messages, (message) => {
     if (message.role === "system") {
       return true;
     }
 
     if (message.turnId === null) {
-      return true;
+      return message.role !== "user" || retainedPromptIds.has(message.id);
     }
 
     return retainedTurnIds.has(message.turnId);
@@ -312,6 +325,7 @@ export function applyTurnDiffCompletedEvent(
           startedAt: thread.latestTurn?.startedAt ?? event.payload.completedAt,
           completedAt: event.payload.completedAt,
           assistantMessageId: event.payload.assistantMessageId,
+          ...copyLatestTurnIdentities(thread.latestTurn, event.payload.turnId),
         }
       : thread.latestTurn;
 

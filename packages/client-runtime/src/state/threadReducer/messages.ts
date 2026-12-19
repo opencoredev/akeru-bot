@@ -41,6 +41,7 @@ export function applyMessageSentEvent(
     text: event.payload.text,
     ...(event.payload.attachments !== undefined ? { attachments: event.payload.attachments } : {}),
     turnId: event.payload.turnId,
+    respondingBotId: event.payload.respondingBotId ?? null,
     authorPersonId: event.payload.authorPersonId ?? null,
     authorDisplayName: event.payload.authorDisplayName ?? null,
     channelOrigin: event.payload.channelOrigin ?? null,
@@ -63,6 +64,7 @@ export function applyMessageSentEvent(
                   ? message.text
                   : entry.text,
               streaming: message.streaming,
+              respondingBotId: message.respondingBotId ?? entry.respondingBotId ?? null,
               ...(message.turnId !== undefined ? { turnId: message.turnId } : {}),
               ...(message.streaming ? {} : { updatedAt: message.updatedAt }),
               ...(message.attachments !== undefined ? { attachments: message.attachments } : {}),
@@ -96,7 +98,7 @@ export function applyMessageSentEvent(
               : thread.latestTurn?.state === "error"
                 ? "error"
                 : "completed"
-            : "running",
+            : (thread.latestTurn?.state ?? "running"),
           requestedAt:
             thread.latestTurn?.turnId === event.payload.turnId
               ? thread.latestTurn.requestedAt
@@ -105,11 +107,8 @@ export function applyMessageSentEvent(
             thread.latestTurn?.turnId === event.payload.turnId
               ? (thread.latestTurn.startedAt ?? event.payload.createdAt)
               : event.payload.createdAt,
-          completedAt: settlesTurn
-            ? event.payload.updatedAt
-            : thread.latestTurn?.turnId === event.payload.turnId
-              ? (thread.latestTurn.completedAt ?? null)
-              : null,
+          completedAt:
+            thread.latestTurn?.completedAt ?? (settlesTurn ? event.payload.updatedAt : null),
           assistantMessageId: event.payload.messageId,
           ...copyLatestTurnIdentities(thread.latestTurn, event.payload.turnId),
         }

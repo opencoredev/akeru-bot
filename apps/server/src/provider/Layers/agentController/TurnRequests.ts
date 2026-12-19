@@ -494,7 +494,7 @@ export function createTurnRequests(deps: {
 
   const interruptTurn: AgentControllerShape["interruptTurn"] = Effect.fn(
     "AgentController.interruptTurn",
-  )(function* (input) {
+  )(function* ({ expectedActiveTurnId, ...input }) {
     const key = String(input.threadId);
     const active = deps.sessions.get(key);
 
@@ -530,13 +530,22 @@ export function createTurnRequests(deps: {
       );
     }
 
+    const interruptedTurn = active.activeTurn;
+
+    if (expectedActiveTurnId !== undefined && interruptedTurn?.turnId !== expectedActiveTurnId) {
+      return;
+    }
+
     deps.endTurnAdmissionGeneration(active);
     active.pendingTurns.length = 0;
     active.admittingTurn = null;
     active.session.abort();
     yield* cancelActiveImageGenerations(input.threadId);
     yield* deps.releaseMastraReservations(input.threadId);
-    deps.finishTurn(input.threadId, active, "interrupted");
+
+    if (active.activeTurn === interruptedTurn) {
+      deps.finishTurn(input.threadId, active, "interrupted");
+    }
   });
 
   return { sendTurn, interruptTurn };
