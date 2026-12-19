@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { CheckpointRef, MessageId, ThreadId, TurnId } from "@akeru/contracts";
+import { BotId, CheckpointRef, MessageId, ThreadId, TurnId } from "@akeru/contracts";
 import type { OrchestrationThread } from "@akeru/contracts";
 import { applyThreadDetailEvent } from "./threadReducer.ts";
 import { baseEventFields, baseThread } from "./threadReducer.test-support.ts";
@@ -41,6 +41,8 @@ describe("applyThreadDetailEvent", () => {
         latestTurn: {
           turnId: TurnId.make("turn-1"),
           state: "interrupted",
+          requestMessageId: MessageId.make("prompt"),
+          respondingBotId: BotId.make("scout"),
           requestedAt: "2026-04-01T11:00:00.000Z",
           startedAt: "2026-04-01T11:00:00.000Z",
           completedAt: "2026-04-01T11:30:00.000Z",
@@ -72,6 +74,8 @@ describe("applyThreadDetailEvent", () => {
       if (result.kind === "updated") {
         expect(result.thread.latestTurn?.state).toBe("interrupted");
         expect(result.thread.checkpoints[0]?.status).toBe("ready");
+        expect(result.thread.latestTurn?.requestMessageId).toBe("prompt");
+        expect(result.thread.latestTurn?.respondingBotId).toBe("scout");
       }
     });
 
@@ -127,6 +131,15 @@ describe("applyThreadDetailEvent", () => {
             updatedAt: "2026-04-01T02:00:00.000Z",
           },
           {
+            id: MessageId.make("prompt-2"),
+            role: "user",
+            text: "Second",
+            turnId: null,
+            streaming: false,
+            createdAt: "2026-04-01T02:30:00.000Z",
+            updatedAt: "2026-04-01T02:30:00.000Z",
+          },
+          {
             id: MessageId.make("msg-3"),
             role: "assistant",
             text: "Response 2",
@@ -177,8 +190,7 @@ describe("applyThreadDetailEvent", () => {
         // turn-2 checkpoint is filtered out (turnCount 2 > revert target 1)
         expect(result.thread.checkpoints).toHaveLength(1);
         expect(result.thread.checkpoints[0]?.turnId).toBe("turn-1");
-        // msg-3 (turn-2) is filtered, msg-1 (no turn) and msg-2 (turn-1) remain
-        expect(result.thread.messages).toHaveLength(2);
+        expect(result.thread.messages.map((message) => message.id)).toEqual(["msg-1", "msg-2"]);
         expect(result.thread.latestTurn?.turnId).toBe("turn-1");
       }
     });
